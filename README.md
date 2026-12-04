@@ -34,15 +34,6 @@ Pruebas:
 python3 -m unittest discover tests
 ```
 
-## Desplegar en Vercel
-
-1. Sube este folder a un repo de GitHub.
-2. En vercel.com → **Add New… → Project** → importa el repo.
-3. Framework Preset: **Other**. No hace falta build command ni variables de entorno.
-4. **Deploy**. Vercel sirve `index.html` y convierte `api/cpm.py` en la función `/api/cpm`.
-
-Cada `git push` a `main` vuelve a desplegar solo.
-
 ## API
 
 `POST /api/cpm`
