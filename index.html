@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ruta Crítica · CPM</title>
+  <meta name="description" content="Resuelve problemas del Método de la Ruta Crítica (CPM): red de nodos, TIP, TTT, holguras y rutas.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffffff' stroke='%23cfdbee'/%3E%3Cpath d='M6 22 L14 10 L20 18 L26 8' fill='none' stroke='%233f7fe0' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23 L13 10 L19 18 L27 7" /></svg>
+      <div>
+        <h1>Ruta Crítica <span>CPM</span></h1>
+        <p class="author">Victor Moreno</p>
+        <p class="sub">Critical Path Method · red de nodos, TIP, TTT, holguras y rutas</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="ghost" id="btnPrint" title="Imprimir o guardar como PDF">Imprimir / PDF</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ───────────── Captura de datos ───────────── -->
+    <section class="card" id="cardData">
+      <div class="card-head">
+        <h2><span class="step">1</span> Tabla de actividades</h2>
+        <div class="toolbar">
+          <label class="unit">Unidad
+            <select id="unit">
+              <option>semanas</option><option>días</option><option>meses</option><option>horas</option>
+            </select>
+          </label>
+          <div class="menu">
+            <button class="ghost" id="btnExamples">Ejemplos ▾</button>
+            <div class="menu-list" id="examplesMenu" hidden>
+              <button data-ex="0">Lanzamiento de producto (clase · 14 sem)</button>
+              <button data-ex="1">Shopping Center (26 sem)</button>
+              <button data-ex="2">Con actividad ficticia</button>
+            </div>
+          </div>
+          <button class="ghost" id="btnImport" title="Importar CSV">Importar CSV</button>
+          <button class="ghost" id="btnExport" title="Exportar CSV">Exportar CSV</button>
+          <button class="ghost danger" id="btnClear">Limpiar</button>
+          <input type="file" id="fileCsv" accept=".csv,.txt,text/csv" hidden>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="edit" id="tblInput">
+          <thead>
+            <tr>
+              <th class="c-id">Actividad</th>
+              <th>Descripción</th>
+              <th class="c-pred">Predecesora(s)</th>
+              <th class="c-dur">Tiempo</th>
+              <th class="c-del"></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="data-foot">
+        <button class="ghost" id="btnAdd">+ Agregar actividad</button>
+        <p class="hint">Predecesoras separadas por coma (<code>C, D</code>). Deja vacío o pon <code>-</code> si no tiene.
+          Puedes pegar directo desde Excel. <kbd>Enter</kbd> baja de renglón · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> resuelve.</p>
+        <div class="solve-box">
+          <label class="switch"><input type="checkbox" id="autoSolve" checked><span></span> En vivo</label>
+          <button class="primary" id="btnSolve">Resolver ruta crítica</button>
+        </div>
+      </div>
+      <div id="msgs" class="msgs" aria-live="polite"></div>
+    </section>
+
+    <!-- ───────────── Resultados ───────────── -->
+    <section id="results" hidden>
+      <div class="summary" id="summary"></div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2><span class="step">2</span> Diagrama de nodos</h2>
+          <div class="toolbar">
+            <label class="switch"><input type="checkbox" id="tglQuad" checked><span></span> Círculos IP·TP / IT·TT</label>
+            <label class="switch"><input type="checkbox" id="tglDark"><span></span> Fondo oscuro</label>
+            <div class="seg">
+              <button class="ghost icon" id="zoomOut" title="Alejar">−</button>
+              <button class="ghost icon" id="zoomFit" title="Ajustar">⤢</button>
+              <button class="ghost icon" id="zoomIn" title="Acercar">+</button>
+            </div>
+            <button class="ghost" id="dlSvg">SVG</button>
+            <button class="ghost" id="dlPng">PNG</button>
+          </div>
+        </div>
+        <div class="diagram" id="diagram"><div class="tooltip" id="tooltip" hidden></div></div>
+        <div class="legend">
+          <span><i class="lg-crit"></i> Ruta crítica</span>
+          <span><i class="lg-arc"></i> Actividad</span>
+          <span><i class="lg-dummy"></i> Ficticia (0)</span>
+          <span><i class="lg-tip"></i> TIP · inicio más próximo</span>
+          <span><i class="lg-ttt"></i> TTT · terminación más tardía</span>
+          <span><i class="lg-quad"></i> IP | TP / IT | TT</span>
+          <span class="muted">Arrastra para mover · rueda para zoom · pasa el mouse sobre una flecha</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2><span class="step">3</span> Rutas posibles</h2>
+          <p class="muted small">Haz clic en una ruta para resaltarla en el diagrama.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="data" id="tblPaths">
+            <thead><tr><th>#</th><th>Ruta</th><th>Suma de tiempos</th><th>Duración</th><th>Holgura de la ruta</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="grid2">
+        <section class="card">
+          <div class="card-head"><h2><span class="step">4</span> 1ra fase: cálculos hacia adelante</h2></div>
+          <p class="formula">Tiempo de inicio más próximo <b class="sq">□</b> TIP:
+            TIP<sub>j</sub> = máx<sub>i</sub> { TIP<sub>i</sub> + D<sub>ij</sub> } para todas las actividades (i, j) definidas</p>
+          <ol class="steps" id="stepsFwd"></ol>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2><span class="step">5</span> 2da fase: cálculos hacia atrás</h2></div>
+          <p class="formula">Tiempo de terminación más tardío <b class="tri">△</b> TTT:
+            TTT<sub>i</sub> = mín<sub>j</sub> { TTT<sub>j</sub> − D<sub>ij</sub> } para todas las actividades (i, j) definidas</p>
+          <ol class="steps" id="stepsBwd"></ol>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><h2><span class="step">6</span> Tiempos y holguras por actividad</h2></div>
+        <div class="table-wrap">
+          <table class="data" id="tblActs">
+            <thead><tr>
+              <th>Act.</th><th>(i, j)</th><th>Tiempo</th>
+              <th title="Inicio más próximo">IP</th><th title="Terminación más próxima">TP</th>
+              <th title="Inicio más tardío">IT</th><th title="Terminación más tardía">TT</th>
+              <th title="Holgura total = TT − IP − t">Holgura total</th><th title="Holgura libre = TIPj − IP − t">Holgura libre</th><th></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="muted small">IP = TIP<sub>i</sub> · TP = IP + t · TT = TTT<sub>j</sub> · IT = TT − t · Holgura total = TT − TP ·
+          Holgura libre = TIP<sub>j</sub> − TP. Las actividades con holgura total 0 son críticas.</p>
+      </section>
+    </section>
+
+    <section class="card empty" id="emptyState">
+      <p>Captura tu tabla (o carga un ejemplo) y presiona <b>Resolver ruta crítica</b>.</p>
+    </section>
+  </main>
+
+  <footer>Victor Moreno · Método de la Ruta Crítica · cálculos y diagrama generados en Python 3</footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
